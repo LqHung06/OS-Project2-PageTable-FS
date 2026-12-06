@@ -373,12 +373,14 @@ iunlockput(struct inode *ip)
 //
 // The content (data) associated with each inode is stored
 // in blocks on the disk. The first NDIRECT block numbers
-// are listed in ip->addrs[].  The next NINDIRECT blocks are
-// listed in block ip->addrs[NDIRECT].
+// are listed in ip->addrs[]. The next NINDIRECT are listed in
+// the block at ip->addrs[NDIRECT]. The remaining NDINDIRECT
+// are reached through the two levels of index blocks rooted
+// at ip->addrs[NDIRECT + 1].
 
 // Return the disk block address of the nth block in inode ip.
 // If there is no such block, bmap allocates one.
-// returns 0 if out of disk space.
+// Returns 0 if out of disk space.
 static uint
 bmap(struct inode *ip, uint bn)
 {
@@ -410,6 +412,43 @@ bmap(struct inode *ip, uint bn)
       addr = balloc(ip->dev);
       if(addr){
         a[bn] = addr;
+        log_write(bp);
+      }
+    }
+    brelse(bp);
+    return addr;
+  }
+  bn -= NINDIRECT;
+
+  if(bn < NDINDIRECT){
+    uint outer_index = bn / NINDIRECT;
+    uint inner_index = bn % NINDIRECT;
+
+    if((addr = ip->addrs[NDIRECT + 1]) == 0){
+      addr = balloc(ip->dev);
+      if(addr == 0)
+        return 0;
+      ip->addrs[NDIRECT + 1] = addr;
+    }
+    bp = bread(ip->dev, addr);
+    a = (uint*)bp->data;
+    if((addr = a[outer_index]) == 0){
+      addr = balloc(ip->dev);
+      if(addr){
+        a[outer_index] = addr;
+        log_write(bp);
+      }
+    }
+    brelse(bp);
+    if(addr == 0)
+      return 0;
+
+    bp = bread(ip->dev, addr);
+    a = (uint*)bp->data;
+    if((addr = a[inner_index]) == 0){
+      addr = balloc(ip->dev);
+      if(addr){
+        a[inner_index] = addr;
         log_write(bp);
       }
     }
