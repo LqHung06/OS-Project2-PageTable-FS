@@ -488,9 +488,29 @@ copyinstr(pagetable_t pagetable, char *dst, uint64 srcva, uint64 max)
 
 
 #ifdef LAB_PGTBL
+static void
+vmprint_walk(const pte_t *pagetable, int level)
+{
+  static const char *const indent[] = {" .. .. ..", " .. ..", " .."};
+
+  for(int i = 0; i <= PXMASK; i++){
+    pte_t pte = pagetable[i];
+    if((pte & PTE_V) == 0)
+      continue;
+
+    uint64 pa = PTE2PA(pte);
+    printf("%s%d: pte %p pa %p\n", indent[level], i, (void *)pte, (void *)pa);
+
+    if(level > 0 && !PTE_LEAF(pte))
+      vmprint_walk((const pte_t *)pa, level - 1);
+  }
+}
+
 void
-vmprint(pagetable_t pagetable) {
-  // your code here
+vmprint(pagetable_t pagetable)
+{
+  printf("page table %p\n", (void *)pagetable);
+  vmprint_walk(pagetable, 2);
 }
 #endif
 
