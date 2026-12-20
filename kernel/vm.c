@@ -489,7 +489,7 @@ copyinstr(pagetable_t pagetable, char *dst, uint64 srcva, uint64 max)
 
 #ifdef LAB_PGTBL
 static void
-vmprint_walk(const pte_t *pagetable, int level)
+vmprint_walk(const pte_t *pagetable, int level, uint64 base, int show_va)
 {
   static const char *const indent[] = {" .. .. ..", " .. ..", " .."};
 
@@ -499,10 +499,16 @@ vmprint_walk(const pte_t *pagetable, int level)
       continue;
 
     uint64 pa = PTE2PA(pte);
-    printf("%s%d: pte %p pa %p\n", indent[level], i, (void *)pte, (void *)pa);
+    // Each level contributes one 9-bit index to the virtual address.
+    uint64 va = base | ((uint64)i << PXSHIFT(level));
+    if(show_va)
+      printf("%s%p: pte %p pa %p\n", indent[level], (void *)va,
+             (void *)pte, (void *)pa);
+    else
+      printf("%s%d: pte %p pa %p\n", indent[level], i, (void *)pte, (void *)pa);
 
     if(level > 0 && !PTE_LEAF(pte))
-      vmprint_walk((const pte_t *)pa, level - 1);
+      vmprint_walk((const pte_t *)pa, level - 1, va, show_va);
   }
 }
 
@@ -510,7 +516,15 @@ void
 vmprint(pagetable_t pagetable)
 {
   printf("page table %p\n", (void *)pagetable);
-  vmprint_walk(pagetable, 2);
+  vmprint_walk(pagetable, 2, 0, 0);
+}
+
+// kpgtbl displays the virtual base address of each entry.
+void
+vmprint_va(pagetable_t pagetable)
+{
+  printf("page table %p\n", (void *)pagetable);
+  vmprint_walk(pagetable, 2, 0, 1);
 }
 #endif
 

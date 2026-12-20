@@ -96,7 +96,7 @@ sys_kpgtbl(void)
   struct proc *p;  
 
   p = myproc();
-  vmprint(p->pagetable);
+  vmprint_va(p->pagetable);
   return 0;
 }
 #endif
